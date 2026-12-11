@@ -45,6 +45,7 @@ jobs:
               -alias upload \
               -keyalg RSA \
               -keysize 2048 \
+              -sigalg SHA256withRSA \
               -validity 10000 \
               -storepass "$STORE_PW" \
               -keypass "$KEY_PW" \
@@ -56,6 +57,24 @@ jobs:
 
       - name: Build Release APK
         run: ./gradlew assembleRelease --no-daemon
+
+      - name: Sign Release APK with v1 and v2 schemes for Android 7/8 compatibility
+        shell: bash
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          APKSIGNER=$(find "$SDK_DIR/build-tools" -name apksigner | sort -V | tail -n 1)
+          APK="app/build/outputs/apk/release/app-release.apk"
+          "$APKSIGNER" sign \
+            --ks "$KEYSTORE_PATH" \
+            --ks-key-alias upload \
+            --ks-pass "pass:$STORE_PASSWORD" \
+            --key-pass "pass:$KEY_PASSWORD" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled false \
+            --min-sdk-version 21 \
+            "$APK"
+          "$APKSIGNER" verify --verbose --min-sdk-version 21 "$APK"
 
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
